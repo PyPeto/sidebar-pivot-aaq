@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Service Desk - Pivot V5</title>
+<title>Service Desk - Pivot V5.1</title>
 <style>
 :root{--ancho-max:450px;--bg:#1e1e1e;--panel:#2d2d30;--panel2:#252526;--text:#e6e6e6;--muted:#adb5bd;--accent:#0078d4;--border:#3a3a3d}
 *{box-sizing:border-box}
@@ -34,6 +34,11 @@ input:focus,textarea:focus,.b:focus-visible,summary:focus-visible{outline:2px so
 #aviso{flex:1;text-align:right;font-size:12px;font-weight:600}
 #editor{height:clamp(110px,26vh,260px);resize:vertical;font:13px/1.4 Consolas,Monaco,monospace;white-space:pre-wrap}
 .pie{margin-top:4px;text-align:center;color:#888;font-size:11px}
+#filas{max-height:38vh;overflow-y:auto}
+.fila{display:grid;grid-template-columns:34% 1fr 28px;gap:6px;margin-bottom:6px}
+.fila .b{padding:0;min-height:0}
+.chk{display:flex;align-items:center;gap:6px;margin:8px 0}
+.chk input{width:auto;accent-color:var(--accent)}
 </style>
 </head>
 <body>
@@ -46,27 +51,39 @@ input:focus,textarea:focus,.b:focus-visible,summary:focus-visible{outline:2px so
     <div class="acc">
       <button class="b prim" id="bCopiar">Copiar texto</button>
       <button class="b sec" id="bLimpiar">Limpiar</button>
+      <button class="b sec" id="bAjustes" title="Ajustes">⚙️</button>
       <span id="aviso" aria-live="polite"></span>
     </div>
     <textarea id="editor" placeholder="Aquí aparecerá tu respuesta..."></textarea>
-    <div class="pie">© 2026 · Peter Negron · Netaxion - Service Desk AAQ</div>
+    <div class="pie">Service Desk · Pivot V5.1</div>
   </div>
 </div>
+<input type="file" id="fImp" accept=".json" hidden>
 
 <script>
-/* ===== CONFIGURACIÓN (cambia tus datos solo aquí) ===== */
-const CFG = {
-  ini: '[PN]',
-  analista: 'Peter Negron Yucra',
-  corto: 'Peter Negron',
-  cargo: 'Service Desk Analyst',
-  empresa: 'Netaxion',
-  mail: 'servicedesk.quellaveco@angloamerican.com',
-  tel: '+51 955 152 315',
-  solicitantePM: 'Giuliana Marroquin Verapinto'
-};
-const FIRMA = `${CFG.corto} | ${CFG.cargo} | ${CFG.empresa} | ${CFG.mail} | ${CFG.tel}`;
-const LINK_ACCESOS = 'https://url.za.m.mimecastprotect.com/s/Uh0eC3lrMkCR6vn5BFgfqFQ2dH5?domain=forms.office.com';
+/* ===== AJUSTES (se guardan solo en tu navegador; el código no lleva datos personales) ===== */
+const CAMPOS = [
+  { k: 'analista', l: 'Nombre completo (ANALISTA SD)', p: 'Nombre Apellido Apellido' },
+  { k: 'corto', l: 'Nombre corto (firma)', p: 'Nombre Apellido' },
+  { k: 'ini', l: 'Iniciales para notas', p: '[XX]' },
+  { k: 'cargo', l: 'Cargo', p: 'Service Desk Analyst' },
+  { k: 'empresa', l: 'Empresa', p: 'Empresa' },
+  { k: 'mail', l: 'Correo del Service Desk', p: 'correo@empresa.com' },
+  { k: 'tel', l: 'Teléfono', p: '+51 000 000 000' },
+  { k: 'solPM', l: 'Solicitante habitual de PMs', p: 'Nombre del solicitante' },
+  { k: 'waSol', l: 'Solicitante WhatsApp', p: 'Ej. Redes Mina' },
+  { k: 'linkAccesos', l: 'Enlace formulario de accesos', p: 'https://forms.office.com/...' },
+  { k: 'hcl', l: 'Correo de derivación HCL', p: 'correo@empresa.com' }
+];
+const CFG = {}; CAMPOS.forEach(c => CFG[c.k] = '');
+const LS_CFG = 'pivotV5_ajustes';
+let FIRMA = '', LINK_ACCESOS = '', hayAjustes = false;
+function calcDerivados() {
+  FIRMA = [CFG.corto, CFG.cargo, CFG.empresa, CFG.mail, CFG.tel].filter(Boolean).join(' | ');
+  LINK_ACCESOS = CFG.linkAccesos;
+}
+try { const g = localStorage.getItem(LS_CFG); if (g) { Object.assign(CFG, JSON.parse(g)); hayAjustes = true; } } catch (e) {}
+calcDerivados();
 
 /* ===== Utilidades de fecha (zona Lima) ===== */
 function fechaHoraLima() {
@@ -96,13 +113,14 @@ function saludo() {
 /* ===== PLANTILLAS (cada botón es una línea de datos) =====
    txt: texto | html: versión enriquecida para copiar | form: campos | gen: arma el texto | ins: se inserta en el cursor */
 const n = t => `${CFG.ini} ${t}`;
+const vinetas = L => L.map(t => `• ${t.num}${t.desc ? ' - ' + t.desc : ''}`).join('\n');
 const cabecera = (origen, extra = '') => `ANALISTA SD: ${CFG.analista}\n${extra}ORIGEN DE SOLICITUD: ${origen}`;
 
 const GRUPOS = [
   { id: 'doc', titulo: '📋 Documentar ticket', color: '#0078d4', items: [
     { l: 'Correo', i: '✉️', tip: 'Nota: ticket por correo', txt: () => n('Se crea ticket por solicitud de correo.') },
     { l: 'PMs', i: '🛠️', tip: 'Detalle de PMs con semana automática', form: [
-        { k: 'sol', l: 'Solicitante', v: () => CFG.solicitantePM },
+        { k: 'sol', l: 'Solicitante', v: () => CFG.solPM },
         { k: 'sem', l: 'Semana', v: () => semanaISO() } ],
       btn: 'Generar PMs',
       gen: v => `${cabecera('Correo', `NOMBRE DE SOLICITANTE: ${v.sol}\n`)}\nAREA / EMPRESA: NTX\nDETALLE: Estimados,\nEnvío listado de PM de flota e infraestructura programados correspondiente a la semana ${v.sem}. Favor su soporte para la generación de tickets (listado PM pestaña TK excel).\nFECHA DE SOLICITUD: ${fechaHoraLima()}` },
@@ -111,27 +129,23 @@ const GRUPOS = [
     { l: 'Diario', i: '📅', tip: 'Nota: ticket diario', txt: () => n('Se crea ticket diario.') },
     { l: 'Solarwinds', i: '📡', tip: 'Detalle desde Solarwinds', txt: () => `ANALISTA SD: ${CFG.analista}\nORIGEN DE SOLICITUD: Solarwinds\nDETALLE:` },
     { l: 'Whatsapp', i: '💬', tip: 'Detalle desde WhatsApp', txt: () =>
-      `ANALISTA SD: ${CFG.analista}\nNOMBRE DE SOLICITANTE: Redes Mina\nNUMERO:\nORIGEN DE SOLICITUD: Whatsapp\nAREA / EMPRESA: \nDETALLE:` },
+      `ANALISTA SD: ${CFG.analista}\nNOMBRE DE SOLICITANTE: ${CFG.waSol}\nNUMERO:\nORIGEN DE SOLICITUD: Whatsapp\nAREA / EMPRESA: \nDETALLE:` },
     { l: 'Activar ticket', i: '▶️', tip: 'Nota: se activa ticket', txt: () => n('Se activa ticket.') },
     { l: '3ras partes', i: '🤝', tip: 'Seguimiento a terceros', txt: () => n('Se realiza seguimiento del ticket, se encuentra pendiente de atención: ') },
     { l: 'Falta turno', i: '👤', tip: 'Pending por falta de personal', txt: () => n('Se pone en pending por falta de personal de turno.') }
   ]},
   { id: 'mail', titulo: '📧 Correos', color: '#2e9d6b', items: [
-    { l: 'Accesos IM', i: '🔑', tip: 'Enlace del formulario de accesos',
+    { l: 'Accesos IM', req: ['linkAccesos'], i: '🔑', tip: 'Enlace del formulario de accesos',
       txt: () => `Estimado Usuario,\n\nSe envía el link de formulario de solicitud de accesos:\n\nFormulario de Solicitud de Accesos – Fill out form\n${LINK_ACCESOS}\n\nPor favor, solicitamos su apoyo con el correcto llenado del formulario. Una vez que este sea aprobado, procederemos con la gestión de la solicitud sin más demoras.\n\nQuedamos a disposición ante cualquier comentario.\nSaludos Cordiales,\n${FIRMA}`,
       html: () => `Estimado Usuario,<br><br>Se envía el link de formulario de solicitud de accesos:<br><br><a href="${LINK_ACCESOS}" target="_blank">Formulario de Solicitud de Accesos – Fill out form</a><br><br>Por favor, solicitamos su apoyo con el correcto llenado del formulario. Una vez que este sea aprobado, procederemos con la gestión de la solicitud sin más demoras.<br><br>Quedamos a disposición ante cualquier comentario.<br>Saludos Cordiales,<br>${FIRMA}` },
-    { l: 'Derivar HCL', i: '↪️', tip: 'Solicitud fuera de alcance (IT)', txt: () =>
-      `Estimado Usuario,\n\nSe le informa que la solicitud requerida está fuera de nuestro alcance, por lo que deberá canalizarla por el canal correcto: aa.servicedesk.spanish@angloamerican.com\n\nAgradecemos que para futuros casos puedan canalizar por el medio indicado.\nGracias` }
+    { l: 'Derivar HCL', req: ['hcl'], i: '↪️', tip: 'Solicitud fuera de alcance (IT)', txt: () =>
+      `Estimado Usuario,\n\nSe le informa que la solicitud requerida está fuera de nuestro alcance, por lo que deberá canalizarla por el canal correcto: ${CFG.hcl}\n\nAgradecemos que para futuros casos puedan canalizar por el medio indicado.\nGracias` }
   ]},
   { id: 'tk', titulo: '🧾 Generar tickets', color: '#d98a1f', items: [
-    { l: 'REQ', i: '🧾', tip: 'Notificar ticket de requerimiento', form: [
-        { k: 'num', l: 'Número de ticket', p: 'Ej. REQ123456' }, { k: 'desc', l: 'Descripción', p: 'Describe brevemente la solicitud' } ],
-      btn: 'Generar REQ',
-      gen: v => `${saludo()}, se generó el siguiente ticket:\n\n• ${v.num} - ${v.desc}\n\nEstimado @ su apoyo por favor.\n\nSaludos cordiales.\n${FIRMA}` },
-    { l: 'INC', i: '⚠️', tip: 'Notificar y asignar incidente', form: [
-        { k: 'num', l: 'Número de ticket', p: 'Ej. INC123456' }, { k: 'desc', l: 'Descripción', p: 'Describe brevemente el incidente' } ],
-      btn: 'Generar INC',
-      gen: v => `Estimado @, un agrado saludarlo.\n\nSe formaliza notificación y asignación de ticket a su persona, favor su apoyo con la atención correspondiente:\n\n• ${v.num} - ${v.desc}\n\nQuedamos a disposición ante cualquier comentario.\nSaludos cordiales.\n${FIRMA}` }
+    { l: 'REQ', i: '🧾', tip: 'Notificar tickets de requerimiento', multi: true, pn: 'REQ123456', ph: 'Describe brevemente la solicitud', btn: 'Generar REQ',
+      gen: L => `${saludo()}, se ${L.length > 1 ? 'generaron los siguientes tickets' : 'generó el siguiente ticket'}:\n\n${vinetas(L)}\n\nEstimado @ su apoyo por favor.\n\nSaludos cordiales.\n${FIRMA}` },
+    { l: 'INC', i: '⚠️', tip: 'Notificar y asignar incidentes', multi: true, pn: 'INC123456', ph: 'Describe brevemente el incidente', btn: 'Generar INC',
+      gen: L => `Estimado @, un agrado saludarlo.\n\nSe formaliza notificación y asignación de ${L.length > 1 ? 'tickets' : 'ticket'} a su persona, favor su apoyo con la atención correspondiente:\n\n${vinetas(L)}\n\nQuedamos a disposición ante cualquier comentario.\nSaludos cordiales.\n${FIRMA}` }
   ]},
   { id: 'fr', titulo: '✍️ Frases rápidas (se insertan en el cursor)', color: '#8764b8', cerrado: true, items: [
     { l: 'Saludo', i: '👋', ins: () => `${saludo()}, ` },
@@ -192,31 +206,113 @@ function insertar(texto) {
 }
 $('bCopiar').onclick = () => copiar(editor.value);
 $('bLimpiar').onclick = () => { editor.value = ''; editor.focus(); };
+$('bAjustes').onclick = () => abrirAjustes();
 
-/* ===== Formularios ===== */
-let formActual = null;
+/* ===== Formularios (REQ/INC con varios tickets, PMs y Ajustes) ===== */
+let formActual = null, multi = false;
+try { multi = localStorage.getItem('pivotV5_multi') === '1'; } catch (e) {}
+const fila = (pn, ph) => `<div class="fila"><input class="fn" placeholder="${pn}"><input class="fd" placeholder="${ph}"><button class="b sec" data-act="del" title="Quitar">✕</button></div>`;
+function pintarMulti() {
+  const f = $('filas'), it = formActual, filas = [...f.querySelectorAll('.fila')];
+  $('btnAdd').hidden = !multi;
+  f.querySelectorAll('[data-act=del]').forEach(b => b.hidden = !multi);
+  if (!multi) filas.slice(1).forEach(r => r.remove());
+  else if (filas.length < 2) f.insertAdjacentHTML('beforeend', fila(it.pn, it.ph));
+}
 function abrirForm(it) {
   formActual = it;
-  $('formArea').hidden = false;
-  $('formArea').innerHTML = `<strong style="font-size:13px">${it.i} ${it.l}</strong>` +
-    it.form.map(f => `<label for="f_${f.k}">${f.l}</label><input id="f_${f.k}" placeholder="${f.p || ''}" value="${f.v ? f.v() : ''}">`).join('') +
+  const A = $('formArea'); A.hidden = false;
+  A.innerHTML = `<strong style="font-size:13px">${it.i} ${it.l}</strong>` + (it.multi
+    ? `<label class="chk"><input type="checkbox" id="chkMulti" ${multi ? 'checked' : ''}> Varios tickets</label><div id="filas">${fila(it.pn, it.ph)}</div><button class="b sec" id="btnAdd" data-act="add" style="width:100%;margin-bottom:6px">+ Agregar ticket</button>`
+    : it.form.map(f => `<label for="f_${f.k}">${f.l}</label><input id="f_${f.k}" placeholder="${f.p || ''}" value="${f.v ? f.v() : ''}">`).join('')) +
     `<div class="acc"><button class="b prim" data-act="gen">${it.btn}</button><button class="b sec" data-act="x">Cerrar</button></div>`;
+  if (it.multi) pintarMulti();
   $('panel').scrollTo({ top: 0 });
-  $('formArea').querySelector('input').focus();
+  A.querySelector('input:not([type=checkbox])').focus();
 }
 function cerrarForm() { formActual = null; $('formArea').hidden = true; $('formArea').innerHTML = ''; }
 function generarForm() {
-  if (!formActual) return;
+  const it = formActual;
+  if (!it || !validar(it)) return;
+  if (it.multi) {
+    const L = [...$('filas').querySelectorAll('.fila')].map(r => ({ num: r.querySelector('.fn').value.trim(), desc: r.querySelector('.fd').value.trim() })).filter(t => t.num || t.desc);
+    if (!L.length) return aviso('Completa al menos un ticket', false);
+    return aplicar(it.gen(L));
+  }
   const v = {};
-  formActual.form.forEach(f => v[f.k] = ($('f_' + f.k).value || '').trim());
-  aplicar(formActual.gen(v));
+  it.form.forEach(f => v[f.k] = ($('f_' + f.k).value || '').trim());
+  aplicar(it.gen(v));
 }
+
+/* ===== Ajustes ===== */
+const BASE = ['ini', 'analista', 'corto'];
+function validar(it) {
+  const m = [...new Set([...BASE, ...(it.req || [])])].filter(k => !CFG[k]).map(k => CAMPOS.find(c => c.k === k).l);
+  if (!m.length) return true;
+  abrirAjustes('Completa en Ajustes: ' + m.join(', '));
+  return false;
+}
+function abrirAjustes(msg) {
+  formActual = null;
+  const A = $('formArea'); A.hidden = false;
+  A.innerHTML = `<strong style="font-size:13px">⚙️ Ajustes</strong><p style="margin:6px 0 0;color:#f1c40f;font-size:12px">${msg || 'Se guardan solo en este navegador.'}</p>` +
+    CAMPOS.map(c => `<label for="a_${c.k}">${c.l}</label><input id="a_${c.k}" placeholder="${c.p}" value="${(CFG[c.k] || '').replace(/"/g, '&quot;')}">`).join('') +
+    `<div class="acc"><button class="b prim" data-act="save">Guardar</button><button class="b sec" data-act="exp">Exportar</button><button class="b sec" data-act="imp">Importar</button></div><div class="acc"><button class="b sec" data-act="reset">Restablecer</button><button class="b sec" data-act="x">Cerrar</button></div>`;
+  $('panel').scrollTo({ top: 0 });
+  $('a_' + (CAMPOS.find(c => !CFG[c.k]) || CAMPOS[0]).k).focus();
+}
+function guardarAjustes() {
+  CAMPOS.forEach(c => CFG[c.k] = ($('a_' + c.k).value || '').trim());
+  try { localStorage.setItem(LS_CFG, JSON.stringify(CFG)); } catch (e) { return aviso('No se pudo guardar', false); }
+  calcDerivados(); hayAjustes = true; cerrarForm(); aviso('Ajustes guardados ✓');
+}
+function restablecer() {
+  if (!confirm('¿Borrar tus ajustes guardados?')) return;
+  try { localStorage.removeItem(LS_CFG); } catch (e) {}
+  CAMPOS.forEach(c => CFG[c.k] = ''); calcDerivados(); abrirAjustes();
+}
+function exportar() {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(CFG, null, 2)], { type: 'application/json' }));
+  a.download = 'ajustes-pivot.json'; a.click(); URL.revokeObjectURL(a.href);
+}
+$('fImp').addEventListener('change', e => {
+  const f = e.target.files[0]; if (!f) return;
+  f.text().then(t => {
+    const o = JSON.parse(t);
+    CAMPOS.forEach(c => { if (typeof o[c.k] === 'string') CFG[c.k] = o[c.k]; });
+    abrirAjustes('Importado: revisa y pulsa Guardar.');
+  }).catch(() => aviso('Archivo no válido', false));
+  e.target.value = '';
+});
+
 $('formArea').addEventListener('click', e => {
   const a = e.target.closest('[data-act]');
   if (!a) return;
-  a.dataset.act === 'gen' ? generarForm() : cerrarForm();
+  const act = a.dataset.act, F = $('filas');
+  if (act === 'gen') generarForm();
+  else if (act === 'add') { F.insertAdjacentHTML('beforeend', fila(formActual.pn, formActual.ph)); const r = F.querySelectorAll('.fn'); r[r.length - 1].focus(); F.scrollTop = 1e5; }
+  else if (act === 'del') { if (F.children.length > 1) a.closest('.fila').remove(); }
+  else if (act === 'save') guardarAjustes();
+  else if (act === 'exp') exportar();
+  else if (act === 'imp') $('fImp').click();
+  else if (act === 'reset') restablecer();
+  else cerrarForm();
 });
-$('formArea').addEventListener('keydown', e => { if (e.key === 'Enter') generarForm(); });
+$('formArea').addEventListener('change', e => {
+  if (e.target.id !== 'chkMulti') return;
+  multi = e.target.checked;
+  try { localStorage.setItem('pivotV5_multi', multi ? '1' : '0'); } catch (x) {}
+  pintarMulti();
+});
+$('formArea').addEventListener('keydown', e => {
+  if (e.key !== 'Enter' || !e.target.matches('.fn,.fd,[id^=f_]')) return;
+  if (formActual && formActual.multi && multi && !e.ctrlKey) {
+    if (e.target === [...$('filas').querySelectorAll('.fd')].pop()) $('formArea').querySelector('[data-act=add]').click();
+    return;
+  }
+  generarForm();
+});
 
 /* ===== Render de secciones (recuerda cuáles están abiertas) ===== */
 const LS = 'pivotV5_secciones';
@@ -240,11 +336,13 @@ $('secciones').addEventListener('click', e => {
   if (!b) return;
   const it = GRUPOS.find(g => g.id === b.dataset.g).items[+b.dataset.k];
   if (it.ins) return insertar(it.ins());
-  if (it.form) return abrirForm(it);
+  if (!validar(it)) return;
+  if (it.form || it.multi) return abrirForm(it);
   cerrarForm();
   aplicar(it.txt(), it.html && it.html());
 });
 render();
+if (!hayAjustes) abrirAjustes('Bienvenido: completa tus datos para usar las plantillas.');
 </script>
 </body>
 </html>
