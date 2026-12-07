@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Service Desk - Pivot V5.2</title>
+<title>Service Desk - Pivot V5.3</title>
 <style>
 :root{--ancho-max:450px;--bg:#1e1e1e;--panel:#2d2d30;--panel2:#252526;--text:#e6e6e6;--muted:#adb5bd;--accent:#0078d4;--border:#3a3a3d}
 *{box-sizing:border-box}
@@ -56,6 +56,17 @@ input:focus,textarea:focus,.b:focus-visible,summary:focus-visible{outline:2px so
 .sw input:checked::before{transform:translateX(16px)}
 .sw:hover input:not(:checked){background:#68686e}
 .rec{width:100%;margin-top:8px}
+.nota{margin:6px 0 0;color:var(--muted);font-size:12px}
+input[type=file]{padding:6px;font-size:12px;cursor:pointer}
+input[type=file]::file-selector-button{margin-right:8px;padding:4px 10px;border:1px solid var(--border);border-radius:6px;background:#3a3a3e;color:#fff;font:600 12px 'Segoe UI',Arial,sans-serif;cursor:pointer}
+#rrRes{margin-top:8px;font-size:12px}
+#rrRes:empty{display:none}
+#rrRes table{width:100%;border-collapse:collapse;margin:4px 0}
+#rrRes td{padding:3px 6px;border-bottom:1px solid var(--border)}
+#rrRes td+td{text-align:right}
+#rrRes .ok{color:#4ec98a;font-weight:600}
+#rrRes .mal{color:#f1707b;font-weight:600}
+#rrRes ul{margin:4px 0;padding-left:18px;color:var(--muted)}
 </style>
 </head>
 <body>
@@ -74,7 +85,7 @@ input:focus,textarea:focus,.b:focus-visible,summary:focus-visible{outline:2px so
       <textarea id="editor" placeholder="Aquí aparecerá tu respuesta..."></textarea>
       <span id="aviso" aria-live="polite"></span>
     </div>
-    <div class="pie">Service Desk · Pivot V5.2</div>
+    <div class="pie">Service Desk · Pivot V5.3</div>
   </div>
 </div>
 <input type="file" id="fImp" accept=".json" hidden>
@@ -171,6 +182,9 @@ const GRUPOS = [
       } },
     { l: 'INC', i: '⚠️', tip: 'Notificar y asignar incidentes', multi: true, pn: 'INC123456', ph: 'Describe brevemente el incidente', btn: 'Generar INC',
       gen: L => `Estimado @, un agrado saludarlo.\n\nSe formaliza notificación y asignación de ${L.length > 1 ? 'tickets' : 'ticket'} a su persona, favor su apoyo con la atención correspondiente:\n\n${vinetas(L)}\n\nQuedamos a disposición ante cualquier comentario.\nSaludos cordiales.\n${FIRMA}` }
+  ]},
+  { id: 'rep', titulo: '📊 Reportes', color: '#c94f6d', items: [
+    { l: 'Reporte resumido', i: '📊', tip: 'Exports INC + REQ de ServiceNow → Excel resumido', reporte: true }
   ]},
   { id: 'fr', titulo: '✍️ Frases rápidas (se insertan en el cursor)', color: '#8764b8', cerrado: true, items: [
     { l: 'Saludo', i: '👋', ins: () => `${saludo()}, ` },
@@ -353,6 +367,7 @@ $('formArea').addEventListener('click', e => {
   else if (act === 'exp') exportar();
   else if (act === 'imp') $('fImp').click();
   else if (act === 'reset') restablecer();
+  else if (act === 'rrgen') generarReporte();
   else cerrarForm();
 });
 $('formArea').addEventListener('change', e => {
@@ -370,6 +385,199 @@ $('formArea').addEventListener('keydown', e => {
   }
   generarForm();
 });
+
+/* ===== Reporte resumido: exports INC + REQ de ServiceNow → Excel (sin librerías ni internet) =====
+   TICKET = Number/Request · DESCRIPCION = Summary · ESPECIALISTA = Assigned to (solo PLANTA Y CCTV).
+   Orden: por grupo (en el orden de la lista) y dentro de cada grupo del más reciente al más antiguo (Opened). */
+const RR_SECCIONES = [
+  { t: 'RIM', esp: false, g: ['AA-COPP IIT Facilities RIM'] },
+  { t: 'FLOTA', esp: false, g: ['AA-COPP IIT CAS', 'AA-COPP IIT Facilities Fleet'] },
+  { t: 'PLANTA Y CCTV', esp: true, g: ['AA-COPP IIT VHF Las Tortolas', 'AA-COPP IIT VHF Los Bronces',
+      'AA-COPP CL LB - OT AS - Onsite Support', 'AA-COPP IIT CCTV'] }
+];
+const rrNorm = t => String(t ?? '').replace(/\s+/g, ' ').trim().toLowerCase();
+
+/* --- Lectura de .xlsx (zip + XML) --- */
+async function rrUnzip(buf) {
+  const v = new DataView(buf), u8 = new Uint8Array(buf), dec = new TextDecoder();
+  let e = buf.byteLength - 22;
+  while (e >= 0 && v.getUint32(e, true) !== 0x06054b50) e--;
+  if (e < 0) throw new Error('no es un archivo .xlsx válido');
+  const n = v.getUint16(e + 10, true), out = {};
+  let p = v.getUint32(e + 16, true);
+  for (let i = 0; i < n; i++) {
+    const met = v.getUint16(p + 10, true), csz = v.getUint32(p + 20, true);
+    const ln = v.getUint16(p + 28, true), lx = v.getUint16(p + 30, true), lc = v.getUint16(p + 32, true);
+    const off = v.getUint32(p + 42, true), nom = dec.decode(u8.subarray(p + 46, p + 46 + ln));
+    const ini = off + 30 + v.getUint16(off + 26, true) + v.getUint16(off + 28, true);
+    out[nom] = { met, datos: u8.subarray(ini, ini + csz) };
+    p += 46 + ln + lx + lc;
+  }
+  return async nom => {
+    const f = out[nom];
+    if (!f) return null;
+    if (f.met === 0) return dec.decode(f.datos);
+    if (typeof DecompressionStream === 'undefined') throw new Error('el navegador no puede descomprimir (actualiza Edge)');
+    const s = new Blob([f.datos]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
+    return new Response(s).text();
+  };
+}
+const rrXml = t => new DOMParser().parseFromString(t, 'application/xml');
+const rrTags = (n, tag) => [...n.getElementsByTagNameNS('*', tag)];
+const rrCol = ref => { let c = 0; for (const ch of ref.replace(/\d+/g, '')) c = c * 26 + ch.charCodeAt(0) - 64; return c - 1; };
+
+async function rrLeerHoja(buf) {
+  const leer = await rrUnzip(buf);
+  const wb = rrXml(await leer('xl/workbook.xml'));
+  const rid = rrTags(wb, 'sheet')[0].getAttributeNS('http://schemas.openxmlformats.org/officeDocument/2006/relationships', 'id');
+  const rel = rrTags(rrXml(await leer('xl/_rels/workbook.xml.rels')), 'Relationship').find(r => r.getAttribute('Id') === rid);
+  const tgt = rel.getAttribute('Target');
+  const hoja = rrXml(await leer(tgt.startsWith('/') ? tgt.slice(1) : 'xl/' + tgt));
+  const sst = await leer('xl/sharedStrings.xml');
+  const ss = sst ? rrTags(rrXml(sst), 'si').map(si => rrTags(si, 't').map(t => t.textContent).join('')) : [];
+  return rrTags(hoja, 'row').map(r => {
+    const fila = [];
+    rrTags(r, 'c').forEach((c, i) => {
+      const ref = c.getAttribute('r'), t = c.getAttribute('t'), vn = rrTags(c, 'v')[0];
+      let val = vn ? vn.textContent : '';
+      if (t === 's') val = ss[+val] ?? '';
+      else if (t === 'inlineStr') val = rrTags(c, 't').map(x => x.textContent).join('');
+      else if ((!t || t === 'n') && val !== '') val = +val;
+      fila[ref ? rrCol(ref) : i] = val;
+    });
+    return fila;
+  });
+}
+function rrFecha(v) {   // devuelve ms para ordenar (serie de Excel o texto)
+  if (typeof v === 'number') return (v - 25569) * 864e5;
+  const m = String(v || '').trim().match(/^(\d{1,4})[-/](\d{1,2})[-/](\d{1,4})(?:[ T](\d{1,2}):(\d{2})(?::(\d{2}))?)?/);
+  if (!m) return -Infinity;
+  const [y, mo, d] = m[1].length === 4 ? [m[1], m[2], m[3]] : [m[3], m[2], m[1]];
+  return Date.UTC(+y, mo - 1, +d, +(m[4] || 0), +(m[5] || 0), +(m[6] || 0));
+}
+async function rrLeerExport(file) {
+  const filas = await rrLeerHoja(await file.arrayBuffer());
+  const cab = (filas[0] || []).map(h => String(h ?? '').trim());
+  const tipo = cab.includes('Request') ? 'REQ' : cab.includes('Number') ? 'INC' : null;
+  if (!tipo) throw new Error(`${file.name}: no tiene columna Number ni Request`);
+  const ix = k => cab.indexOf(k);
+  const falta = ['Summary', 'Assignment group', 'Assigned to'].filter(k => ix(k) < 0);
+  if (falta.length) throw new Error(`${file.name}: faltan columnas ${falta.join(', ')}`);
+  const cT = ix(tipo === 'REQ' ? 'Request' : 'Number'), cO = ix('Opened');
+  return { tipo, L: filas.slice(1).filter(f => f && String(f[cT] ?? '').trim()).map(f => ({
+    tipo, ticket: String(f[cT]).trim(), summary: f[ix('Summary')] ?? '', grupo: f[ix('Assignment group')] ?? '',
+    asignado: f[ix('Assigned to')] ?? '', fecha: cO < 0 ? -Infinity : rrFecha(f[cO]) })) };
+}
+function rrClasificar(tickets) {
+  const mapa = {};
+  RR_SECCIONES.forEach((s, i) => s.g.forEach((g, j) => mapa[rrNorm(g)] = [i, j]));
+  const sec = RR_SECCIONES.map(() => []), fuera = [], dup = [], vistos = new Set();
+  tickets.forEach(t => {
+    if (vistos.has(t.ticket)) return dup.push(t);
+    vistos.add(t.ticket);
+    const p = mapa[rrNorm(t.grupo)];
+    p ? sec[p[0]].push({ o: p[1], t }) : fuera.push(t);
+  });
+  return { sec: sec.map(l => l.sort((a, b) => a.o - b.o || b.t.fecha - a.t.fecha).map(x => x.t)), fuera, dup };
+}
+
+/* --- Escritura de .xlsx (zip sin compresión) --- */
+const RR_CRC = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+const rrCrc = d => { let c = -1; for (let i = 0; i < d.length; i++) c = RR_CRC[(c ^ d[i]) & 255] ^ (c >>> 8); return (c ^ -1) >>> 0; };
+function rrZip(archivos) {
+  const enc = new TextEncoder(), partes = [], central = [];
+  let off = 0;
+  for (const [nom, txt] of archivos) {
+    const nb = enc.encode(nom), d = enc.encode(txt), crc = rrCrc(d);
+    const h = new DataView(new ArrayBuffer(30));
+    [[0, 0x04034b50, 4], [4, 20, 2], [6, 0x0800, 2], [14, crc, 4], [18, d.length, 4], [22, d.length, 4], [26, nb.length, 2]]
+      .forEach(([p, v, s]) => s === 4 ? h.setUint32(p, v, true) : h.setUint16(p, v, true));
+    const c = new DataView(new ArrayBuffer(46));
+    [[0, 0x02014b50, 4], [4, 20, 2], [6, 20, 2], [8, 0x0800, 2], [16, crc, 4], [20, d.length, 4], [24, d.length, 4], [28, nb.length, 2], [42, off, 4]]
+      .forEach(([p, v, s]) => s === 4 ? c.setUint32(p, v, true) : c.setUint16(p, v, true));
+    partes.push(h, nb, d); central.push(c, nb);
+    off += 30 + nb.length + d.length;
+  }
+  const tam = central.reduce((a, x) => a + x.byteLength, 0), e = new DataView(new ArrayBuffer(22));
+  [[0, 0x06054b50, 4], [8, archivos.length, 2], [10, archivos.length, 2], [12, tam, 4], [16, off, 4]]
+    .forEach(([p, v, s]) => s === 4 ? e.setUint32(p, v, true) : e.setUint16(p, v, true));
+  return new Blob([...partes, ...central, e], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+}
+const rrEsc = t => String(t ?? '').replace(/[\x00-\x08\x0B\x0C\x0E-\x1F]/g, '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+function rrXlsx(sec) {
+  const L = 'ABCDEFGH', filas = [], merges = [];
+  let r = 0;
+  const celda = (c, v, s) => v === null || v === undefined || v === ''
+    ? `<c r="${L[c]}${r}" s="${s}"/>`
+    : `<c r="${L[c]}${r}" s="${s}" t="inlineStr"><is><t xml:space="preserve">${rrEsc(v)}</t></is></c>`;
+  RR_SECCIONES.forEach((s, i) => {
+    r++; merges.push(`A${r}:H${r}`);
+    filas.push(`<row r="${r}">${[...L].map((_, c) => celda(c, c ? '' : s.t, 1)).join('')}</row>`);
+    r++;
+    filas.push(`<row r="${r}">${['TICKET', 'DESCRIPCION', 'A', 'B', 'C', 'D', 'ESPECIALISTA', 'OBSERVACIONES'].map((h, c) => celda(c, h, 1)).join('')}</row>`);
+    sec[i].forEach(t => {
+      r++;
+      filas.push(`<row r="${r}">${[t.ticket, t.summary, 'Si', 'Si', 'Si', 'Si', s.esp ? t.asignado : '', 'Sin observaciones']
+        .map((v, c) => celda(c, v, c < 2 ? 2 : c < 6 ? 3 : 4)).join('')}</row>`);
+    });
+  });
+  const anchos = [12.44, 105.11, 8.43, 8.43, 8.43, 8.43, 25.44, 18.33];
+  const ns = 'xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"';
+  const x = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';
+  const hoja = `${x}<worksheet ${ns}><dimension ref="A1:H${r}"/><cols>${anchos.map((w, i) => `<col min="${i + 1}" max="${i + 1}" width="${w}" customWidth="1"/>`).join('')}</cols><sheetData>${filas.join('')}</sheetData><mergeCells count="${merges.length}">${merges.map(m => `<mergeCell ref="${m}"/>`).join('')}</mergeCells></worksheet>`;
+  const bd = '<border><left style="thin"><color indexed="64"/></left><right style="thin"><color indexed="64"/></right><top style="thin"><color indexed="64"/></top><bottom style="thin"><color indexed="64"/></bottom><diagonal/></border>';
+  const estilos = `${x}<styleSheet ${ns}><fonts count="2"><font><sz val="11"/><name val="Aptos Narrow"/><family val="2"/></font><font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="Aptos Narrow"/><family val="2"/></font></fonts>` +
+    `<fills count="4"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF227ACB"/><bgColor indexed="64"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFDAF2D0"/><bgColor indexed="64"/></patternFill></fill></fills>` +
+    `<borders count="2"><border><left/><right/><top/><bottom/><diagonal/></border>${bd}</borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="5">` +
+    '<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>' +
+    '<xf numFmtId="0" fontId="1" fillId="2" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>' +
+    '<xf numFmtId="49" fontId="0" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyBorder="1" applyAlignment="1"><alignment vertical="top"/></xf>' +
+    '<xf numFmtId="0" fontId="0" fillId="3" borderId="1" xfId="0" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center"/></xf>' +
+    '<xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1" applyAlignment="1"><alignment horizontal="center"/></xf>' +
+    '</cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>';
+  const rels = 'xmlns="http://schemas.openxmlformats.org/package/2006/relationships"', od = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
+  return rrZip([
+    ['[Content_Types].xml', `${x}<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>`],
+    ['_rels/.rels', `${x}<Relationships ${rels}><Relationship Id="rId1" Type="${od}/officeDocument" Target="xl/workbook.xml"/></Relationships>`],
+    ['xl/workbook.xml', `${x}<workbook ${ns} xmlns:r="${od}"><sheets><sheet name="Hoja1" sheetId="1" r:id="rId1"/></sheets></workbook>`],
+    ['xl/_rels/workbook.xml.rels', `${x}<Relationships ${rels}><Relationship Id="rId1" Type="${od}/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="${od}/styles" Target="styles.xml"/></Relationships>`],
+    ['xl/worksheets/sheet1.xml', hoja],
+    ['xl/styles.xml', estilos]
+  ]);
+}
+
+/* --- Formulario --- */
+function abrirReporte() {
+  guardarScroll();
+  formActual = null;
+  const A = $('formArea'); A.hidden = false;
+  A.innerHTML = `<strong style="font-size:13px">📊 Reporte resumido</strong><p class="nota">Carga los dos exports de ServiceNow (inc y req), en cualquier orden. Se descarga un Excel con RIM, FLOTA y PLANTA Y CCTV.</p>` +
+    `<label for="rr1">Archivo 1</label><input type="file" id="rr1" accept=".xlsx"><label for="rr2">Archivo 2</label><input type="file" id="rr2" accept=".xlsx">` +
+    `<div class="acc"><button class="b prim" data-act="rrgen">Generar y descargar</button><button class="b sec" data-act="x">Cerrar</button></div><div id="rrRes" aria-live="polite"></div>`;
+  $('panel').scrollTo({ top: 0 });
+}
+async function generarReporte() {
+  const files = [$('rr1').files[0], $('rr2').files[0]].filter(Boolean), res = $('rrRes');
+  if (files.length < 2) return aviso('Carga los dos archivos', false);
+  try {
+    const [a, b] = await Promise.all(files.map(rrLeerExport));
+    const tickets = [...a.L, ...b.L], { sec, fuera, dup } = rrClasificar(tickets);
+    const { y, m, d } = limaParts(), nombre = `Reporte_resumido_${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}.xlsx`;
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(rrXlsx(sec)); link.download = nombre; link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href), 5000);
+    const cuenta = l => `${l.length} <span style="color:#888">(${l.filter(t => t.tipo === 'INC').length} INC · ${l.filter(t => t.tipo === 'REQ').length} REQ)</span>`;
+    const total = sec.reduce((s, l) => s + l.length, 0) + fuera.length + dup.length;
+    res.innerHTML = (a.tipo === b.tipo ? `<p class="mal">Ojo: los dos archivos son ${a.tipo}.</p>` : '') +
+      `<table>${RR_SECCIONES.map((s, i) => `<tr><td>${s.t}</td><td>${cuenta(sec[i])}</td></tr>`).join('')}<tr><td>Fuera de las secciones</td><td>${fuera.length}</td></tr>${dup.length ? `<tr><td>Duplicados omitidos</td><td>${dup.length}</td></tr>` : ''}</table>` +
+      (fuera.length ? `<ul>${fuera.map(t => `<li>${esc(t.ticket)}: ${esc(t.grupo || '(sin grupo)')}</li>`).join('')}</ul>` : '') +
+      `<p class="${total === tickets.length ? 'ok' : 'mal'}">Control: ${total} de ${tickets.length} tickets ${total === tickets.length ? '✓' : '✗'} · ${esc(nombre)}</p>`;
+    aviso('Reporte descargado ✓');
+  } catch (e) {
+    res.innerHTML = `<p class="mal">No se pudo generar: ${esc(e.message)}</p>`;
+    aviso('Error al generar', false);
+  }
+}
 
 /* ===== Render de secciones (recuerda cuáles están abiertas) ===== */
 const LS = 'pivotV5_secciones';
@@ -393,6 +601,7 @@ $('secciones').addEventListener('click', e => {
   if (!b) return;
   const it = GRUPOS.find(g => g.id === b.dataset.g).items[+b.dataset.k];
   if (it.ins) return insertar(it.ins());
+  if (it.reporte) return abrirReporte();
   if (!validar(it)) return;
   if (it.form || it.multi) return abrirForm(it);
   cerrarForm();
