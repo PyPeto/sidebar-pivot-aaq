@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Service Desk - Pivot V5.3</title>
+<title>Service Desk - Pivot V5.4</title>
 <style>
 :root{--ancho-max:450px;--bg:#1e1e1e;--panel:#2d2d30;--panel2:#252526;--text:#e6e6e6;--muted:#adb5bd;--accent:#0078d4;--border:#3a3a3d}
 *{box-sizing:border-box}
@@ -85,7 +85,7 @@ input[type=file]::file-selector-button{margin-right:8px;padding:4px 10px;border:
       <textarea id="editor" placeholder="Aquí aparecerá tu respuesta..."></textarea>
       <span id="aviso" aria-live="polite"></span>
     </div>
-    <div class="pie">Service Desk · Pivot V5.3</div>
+    <div class="pie">Service Desk · Pivot V5.4</div>
   </div>
 </div>
 <input type="file" id="fImp" accept=".json" hidden>
@@ -387,14 +387,17 @@ $('formArea').addEventListener('keydown', e => {
 });
 
 /* ===== Reporte resumido: exports INC + REQ de ServiceNow → Excel (sin librerías ni internet) =====
-   TICKET = Number/Request · DESCRIPCION = Summary · ESPECIALISTA = Assigned to (solo PLANTA Y CCTV).
+   Ticket = Number/Request · Summary · 4 verificaciones = "SI" · Status = "Cerrado" ·
+   Supervisor a cargo = Assigned to (solo PLANTA Y CCTV; en RIM y FLOTA se llena a mano) · Observaciones.
    Orden: por grupo (en el orden de la lista) y dentro de cada grupo del más reciente al más antiguo (Opened). */
 const RR_SECCIONES = [
-  { t: 'RIM', esp: false, g: ['AA-COPP IIT Facilities RIM'] },
-  { t: 'FLOTA', esp: false, g: ['AA-COPP IIT CAS', 'AA-COPP IIT Facilities Fleet'] },
-  { t: 'PLANTA Y CCTV', esp: true, g: ['AA-COPP IIT VHF Las Tortolas', 'AA-COPP IIT VHF Los Bronces',
+  { t: 'RIM', sup: false, g: ['AA-COPP IIT Facilities RIM'] },
+  { t: 'FLOTA', sup: false, g: ['AA-COPP IIT CAS', 'AA-COPP IIT Facilities Fleet'] },
+  { t: 'PLANTA Y CCTV', sup: true, g: ['AA-COPP IIT VHF Las Tortolas', 'AA-COPP IIT VHF Los Bronces',
       'AA-COPP CL LB - OT AS - Onsite Support', 'AA-COPP IIT CCTV'] }
 ];
+const RR_ENCABEZADOS = ['Ticket', 'Summary', 'Fotos antes de realizar la actividad', 'Fotos después de realizar la actividad',
+  'Documentación de seguridad', 'Detalles de cierre', 'Status\u00a0', 'Supervisor a cargo', 'Observaciones'];   // "Status" lleva espacio no separable, como la plantilla
 const rrNorm = t => String(t ?? '').replace(/\s+/g, ' ').trim().toLowerCase();
 
 /* --- Lectura de .xlsx (zip + XML) --- */
@@ -505,35 +508,42 @@ function rrZip(archivos) {
 }
 const rrEsc = t => String(t ?? '').replace(/[\x00-\x08\x0B\x0C\x0E-\x1F]/g, '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 function rrXlsx(sec) {
-  const L = 'ABCDEFGH', filas = [], merges = [];
+  const L = 'ABCDEFGHI', filas = [], merges = [];
   let r = 0;
   const celda = (c, v, s) => v === null || v === undefined || v === ''
     ? `<c r="${L[c]}${r}" s="${s}"/>`
     : `<c r="${L[c]}${r}" s="${s}" t="inlineStr"><is><t xml:space="preserve">${rrEsc(v)}</t></is></c>`;
+  // estilos: 1 título · 2 encabezado · 3 Ticket/Summary · 4 SI (verde) · 5 Status · 6 Supervisor · 7 Observaciones
+  const estiloDato = c => c < 2 ? 3 : c < 6 ? 4 : c === 6 ? 5 : c === 7 ? 6 : 7;
   RR_SECCIONES.forEach((s, i) => {
-    r++; merges.push(`A${r}:H${r}`);
+    r++; merges.push(`A${r}:I${r}`);
     filas.push(`<row r="${r}">${[...L].map((_, c) => celda(c, c ? '' : s.t, 1)).join('')}</row>`);
     r++;
-    filas.push(`<row r="${r}">${['TICKET', 'DESCRIPCION', 'A', 'B', 'C', 'D', 'ESPECIALISTA', 'OBSERVACIONES'].map((h, c) => celda(c, h, 1)).join('')}</row>`);
+    filas.push(`<row r="${r}" ht="55.2" customHeight="1">${RR_ENCABEZADOS.map((h, c) => celda(c, h, 2)).join('')}</row>`);
     sec[i].forEach(t => {
       r++;
-      filas.push(`<row r="${r}">${[t.ticket, t.summary, 'Si', 'Si', 'Si', 'Si', s.esp ? t.asignado : '', 'Sin observaciones']
-        .map((v, c) => celda(c, v, c < 2 ? 2 : c < 6 ? 3 : 4)).join('')}</row>`);
+      filas.push(`<row r="${r}">${[t.ticket, t.summary, 'SI', 'SI', 'SI', 'SI', 'Cerrado', s.sup ? t.asignado : '', 'Sin observaciones']
+        .map((v, c) => celda(c, v, estiloDato(c))).join('')}</row>`);
     });
   });
-  const anchos = [12.44, 105.11, 8.43, 8.43, 8.43, 8.43, 25.44, 18.33];
+  const anchos = [12.89, 103.22, 13.66, 14.89, 19.33, 11.44, 13.89, 32.22, 18.11];
   const ns = 'xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"';
   const x = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';
-  const hoja = `${x}<worksheet ${ns}><dimension ref="A1:H${r}"/><cols>${anchos.map((w, i) => `<col min="${i + 1}" max="${i + 1}" width="${w}" customWidth="1"/>`).join('')}</cols><sheetData>${filas.join('')}</sheetData><mergeCells count="${merges.length}">${merges.map(m => `<mergeCell ref="${m}"/>`).join('')}</mergeCells></worksheet>`;
+  const hoja = `${x}<worksheet ${ns}><dimension ref="A1:I${r}"/><cols>${anchos.map((w, i) => `<col min="${i + 1}" max="${i + 1}" width="${w}" customWidth="1"/>`).join('')}</cols><sheetData>${filas.join('')}</sheetData><mergeCells count="${merges.length}">${merges.map(m => `<mergeCell ref="${m}"/>`).join('')}</mergeCells></worksheet>`;
   const bd = '<border><left style="thin"><color indexed="64"/></left><right style="thin"><color indexed="64"/></right><top style="thin"><color indexed="64"/></top><bottom style="thin"><color indexed="64"/></bottom><diagonal/></border>';
-  const estilos = `${x}<styleSheet ${ns}><fonts count="2"><font><sz val="11"/><name val="Aptos Narrow"/><family val="2"/></font><font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="Aptos Narrow"/><family val="2"/></font></fonts>` +
-    `<fills count="4"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF227ACB"/><bgColor indexed="64"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFDAF2D0"/><bgColor indexed="64"/></patternFill></fill></fills>` +
-    `<borders count="2"><border><left/><right/><top/><bottom/><diagonal/></border>${bd}</borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="5">` +
+  const fuente = (nom, neg, col) => `<font>${neg ? '<b/>' : ''}<sz val="11"/><color rgb="${col}"/><name val="${nom}"/><family val="2"/></font>`;
+  const relleno = rgb => `<fill><patternFill patternType="solid"><fgColor rgb="${rgb}"/><bgColor indexed="64"/></patternFill></fill>`;
+  const xf = (f, fi, al, nf = 0) => `<xf numFmtId="${nf}" fontId="${f}" fillId="${fi}" borderId="1" xfId="0" applyFont="1"${fi ? ' applyFill="1"' : ''}${nf ? ' applyNumberFormat="1"' : ''} applyBorder="1" applyAlignment="1"><alignment ${al}/></xf>`;
+  const C = 'horizontal="center" vertical="center"';
+  // fuentes: 0 Aptos · 1 Arial negrita blanca · 2 Arial negrita · 3 Arial · 4 Aptos negro
+  // rellenos: 2 azul 305496 · 3 blanco · 4 verde C6EFCE
+  const estilos = `${x}<styleSheet ${ns}><fonts count="5"><font><sz val="11"/><name val="Aptos Narrow"/><family val="2"/></font>` +
+    fuente('Arial', 1, 'FFFFFFFF') + fuente('Arial', 1, 'FF000000') + fuente('Arial', 0, 'FF000000') + fuente('Aptos Narrow', 0, 'FF000000') + '</fonts>' +
+    `<fills count="5"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill>${relleno('FF305496')}${relleno('FFFFFFFF')}${relleno('FFC6EFCE')}</fills>` +
+    `<borders count="2"><border><left/><right/><top/><bottom/><diagonal/></border>${bd}</borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="8">` +
     '<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>' +
-    '<xf numFmtId="0" fontId="1" fillId="2" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>' +
-    '<xf numFmtId="49" fontId="0" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyBorder="1" applyAlignment="1"><alignment vertical="top"/></xf>' +
-    '<xf numFmtId="0" fontId="0" fillId="3" borderId="1" xfId="0" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center"/></xf>' +
-    '<xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1" applyAlignment="1"><alignment horizontal="center"/></xf>' +
+    xf(1, 2, C) + xf(2, 3, C + ' wrapText="1"') + xf(4, 0, 'vertical="center"', 49) +
+    xf(2, 4, C) + xf(2, 3, C) + xf(2, 0, C) + xf(3, 0, C) +
     '</cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>';
   const rels = 'xmlns="http://schemas.openxmlformats.org/package/2006/relationships"', od = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
   return rrZip([
