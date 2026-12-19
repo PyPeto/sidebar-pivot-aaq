@@ -3,14 +3,14 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Service Desk - Pivot V5.4</title>
+<title>Service Desk - Pivot V5.5</title>
 <style>
 :root{--ancho-max:450px;--bg:#1e1e1e;--panel:#2d2d30;--panel2:#252526;--text:#e6e6e6;--muted:#adb5bd;--accent:#0078d4;--border:#3a3a3d}
 *{box-sizing:border-box}
 html,body{height:100%;margin:0;background:var(--bg);color:var(--text);font:14px 'Segoe UI',Arial,sans-serif}
 .app{max-width:var(--ancho-max);height:100dvh;margin:0 auto;display:flex;flex-direction:column}
 #panel{flex:1;overflow-y:auto;padding:8px}
-details{--c:var(--accent);background:var(--panel);border:1px solid var(--border);border-radius:10px;margin-bottom:8px}
+details{--c:var(--accent);background:var(--panel);border:1px solid var(--border);border-top:3px solid var(--c);border-radius:10px;margin-bottom:8px}
 summary{list-style:none;cursor:pointer;user-select:none;display:flex;justify-content:space-between;padding:8px 10px;color:var(--muted);font-size:13px;font-weight:600}
 summary::-webkit-details-marker{display:none}
 summary::after{content:'▾'}
@@ -18,10 +18,10 @@ details:not([open]) summary::after{content:'▸'}
 [hidden]{display:none!important}
 .grid{display:flex;flex-wrap:wrap;gap:6px;padding:0 8px 8px}
 .grid .b{flex:1 1 104px}
-.b{min-height:34px;padding:6px 8px;border:0;border-left:3px solid var(--c);border-radius:8px;background:#3a3a3e;color:#fff;font:600 13px/1.2 'Segoe UI',Arial,sans-serif;text-align:center;cursor:pointer;transition:background .12s,border-color .12s,box-shadow .12s,transform .08s}
+.b{min-height:34px;padding:6px 8px;border:0;border-radius:8px;background:#3a3a3e;color:#fff;font:600 13px/1.2 'Segoe UI',Arial,sans-serif;text-align:center;cursor:pointer;transition:background .12s,box-shadow .12s,transform .08s}
 .b:hover{background:#4a4a50;box-shadow:inset 0 0 0 1px rgba(255,255,255,.08)}
 .b:active{background:#2e2e32;transform:translateY(1px) scale(.98);box-shadow:none}
-.b.prim{--c:transparent;border:0;background:var(--accent)}
+.b.prim{background:var(--accent)}
 .b.prim:hover{background:#1a8ae6}
 .b.prim:active{background:#005a9e}
 .b.sec{background:transparent;border:1px solid var(--border)}
@@ -85,7 +85,7 @@ input[type=file]::file-selector-button{margin-right:8px;padding:4px 10px;border:
       <textarea id="editor" placeholder="Aquí aparecerá tu respuesta..."></textarea>
       <span id="aviso" aria-live="polite"></span>
     </div>
-    <div class="pie">Service Desk · Pivot V5.4</div>
+    <div class="pie">Service Desk · Pivot V5.5</div>
   </div>
 </div>
 <input type="file" id="fImp" accept=".json" hidden>
@@ -153,7 +153,7 @@ const GRUPOS = [
         { k: 'sol', l: 'Solicitante', v: () => CFG.solPM },
         { k: 'sem', l: 'Semana', v: () => semanaISO() } ],
       btn: 'Generar PMs',
-      gen: v => `${cabecera('Correo', `NOMBRE DE SOLICITANTE: ${v.sol}\n`)}\nAREA / EMPRESA: NTX\nDETALLE: Estimados,\nEnvío listado de PM de flota e infraestructura programados correspondiente a la semana ${v.sem}. Favor su soporte para la generación de tickets (listado PM pestaña TK excel).\nFECHA DE SOLICITUD: ${fechaHoraLima()}` },
+      gen: v => `${cabecera('Correo', `NOMBRE DE SOLICITANTE: ${v.sol}\n`)}\nAREA / EMPRESA: NTX\nDETALLE: Estimados, su apoyo con la creación de tickets correspondientes a la programación de la semana ${v.sem}.\nFECHA DE SOLICITUD: ${fechaHoraLima()}` },
     { l: 'Detalle', i: '📄', tip: 'Plantilla de detalle por correo', txt: () =>
       `ANALISTA SD: ${CFG.analista}\nNOMBRE DE SOLICITANTE:\nORIGEN DE SOLICITUD: Correo\nAREA / EMPRESA: \nDETALLE:\nFECHA DE SOLICITUD: ${fechaHoraLima()}` },
     { l: 'Diario', i: '📅', tip: 'Nota: ticket diario', txt: () => n('Se crea ticket diario.') },
@@ -163,13 +163,6 @@ const GRUPOS = [
     { l: 'Activar ticket', i: '▶️', tip: 'Nota: se activa ticket', txt: () => n('Se activa ticket.') },
     { l: '3ras partes', i: '🤝', tip: 'Seguimiento a terceros', txt: () => n('Se realiza seguimiento del ticket, se encuentra pendiente de atención: ') },
     { l: 'Falta turno', i: '👤', tip: 'Pending por falta de personal', txt: () => n('Se pone en pending por falta de personal de turno.') }
-  ]},
-  { id: 'mail', titulo: '📧 Correos', color: '#2e9d6b', items: [
-    { l: 'Accesos IM', req: ['linkAccesos'], i: '🔑', tip: 'Enlace del formulario de accesos',
-      txt: () => `Estimado Usuario,\n\nSe envía el link de formulario de solicitud de accesos:\n\nFormulario de Solicitud de Accesos – Fill out form\n${LINK_ACCESOS}\n\nPor favor, solicitamos su apoyo con el correcto llenado del formulario. Una vez que este sea aprobado, procederemos con la gestión de la solicitud sin más demoras.\n\nQuedamos a disposición ante cualquier comentario.\nSaludos Cordiales,\n${FIRMA}`,
-      html: () => `Estimado Usuario,<br><br>Se envía el link de formulario de solicitud de accesos:<br><br><a href="${LINK_ACCESOS}" target="_blank">Formulario de Solicitud de Accesos – Fill out form</a><br><br>Por favor, solicitamos su apoyo con el correcto llenado del formulario. Una vez que este sea aprobado, procederemos con la gestión de la solicitud sin más demoras.<br><br>Quedamos a disposición ante cualquier comentario.<br>Saludos Cordiales,<br>${FIRMA}` },
-    { l: 'Derivar HCL', req: ['hcl'], i: '↪️', tip: 'Solicitud fuera de alcance (IT)', txt: () =>
-      `Estimado Usuario,\n\nSe le informa que la solicitud requerida está fuera de nuestro alcance, por lo que deberá canalizarla por el canal correcto: ${CFG.hcl}\n\nAgradecemos que para futuros casos puedan canalizar por el medio indicado.\nGracias` }
   ]},
   { id: 'tk', titulo: '🧾 Generar tickets', color: '#d98a1f', items: [
     { l: 'REQ', i: '🧾', tip: 'Notificar tickets de requerimiento', multi: true, esp: true, pn: 'REQ123456', ph: 'Describe brevemente la solicitud', btn: 'Generar REQ',
@@ -183,16 +176,21 @@ const GRUPOS = [
     { l: 'INC', i: '⚠️', tip: 'Notificar y asignar incidentes', multi: true, pn: 'INC123456', ph: 'Describe brevemente el incidente', btn: 'Generar INC',
       gen: L => `Estimado @, un agrado saludarlo.\n\nSe formaliza notificación y asignación de ${L.length > 1 ? 'tickets' : 'ticket'} a su persona, favor su apoyo con la atención correspondiente:\n\n${vinetas(L)}\n\nQuedamos a disposición ante cualquier comentario.\nSaludos cordiales.\n${FIRMA}` }
   ]},
-  { id: 'rep', titulo: '📊 Reportes', color: '#c94f6d', items: [
+  { id: 'mail', titulo: '📧 Correos', color: '#2e9d6b', cerrado: true, items: [
+    { l: 'Accesos IM', req: ['linkAccesos'], i: '🔑', tip: 'Enlace del formulario de accesos',
+      txt: () => `Estimado Usuario,\n\nSe envía el link de formulario de solicitud de accesos:\n\nFormulario de Solicitud de Accesos – Fill out form\n${LINK_ACCESOS}\n\nPor favor, solicitamos su apoyo con el correcto llenado del formulario. Una vez que este sea aprobado, procederemos con la gestión de la solicitud sin más demoras.\n\nQuedamos a disposición ante cualquier comentario.\nSaludos Cordiales,\n${FIRMA}`,
+      html: () => `Estimado Usuario,<br><br>Se envía el link de formulario de solicitud de accesos:<br><br><a href="${LINK_ACCESOS}" target="_blank">Formulario de Solicitud de Accesos – Fill out form</a><br><br>Por favor, solicitamos su apoyo con el correcto llenado del formulario. Una vez que este sea aprobado, procederemos con la gestión de la solicitud sin más demoras.<br><br>Quedamos a disposición ante cualquier comentario.<br>Saludos Cordiales,<br>${FIRMA}` },
+    { l: 'Derivar HCL', req: ['hcl'], i: '↪️', tip: 'Solicitud fuera de alcance (IT)', txt: () =>
+      `Estimado Usuario,\n\nSe le informa que la solicitud requerida está fuera de nuestro alcance, por lo que deberá canalizarla por el canal correcto: ${CFG.hcl}\n\nAgradecemos que para futuros casos puedan canalizar por el medio indicado.\nGracias` },
+    { l: 'Infra', i: '🌐', tip: 'Pedir el reporte de hoy de redes y servidores', txt: () =>
+      `Buenos días estimados, su apoyo con el reporte de hoy.\n\nRedes Mina\n\nRedes Planta\n\nServidores Mina\n\nServidores Planta` }
+  ]},
+  { id: 'rep', titulo: '📊 Reportes', color: '#c94f6d', cerrado: true, items: [
     { l: 'Reporte resumido', i: '📊', tip: 'Exports INC + REQ de ServiceNow → Excel resumido', reporte: true }
   ]},
-  { id: 'fr', titulo: '✍️ Frases rápidas (se insertan en el cursor)', color: '#8764b8', cerrado: true, items: [
-    { l: 'Saludo', i: '👋', ins: () => `${saludo()}, ` },
-    { l: 'Estimado @', i: '@', ins: () => 'Estimado @, ' },
-    { l: 'Favor su apoyo', i: '🙏', ins: () => 'Favor su apoyo con ' },
-    { l: 'A disposición', i: '💬', ins: () => 'Quedamos a disposición ante cualquier comentario.\n' },
-    { l: 'Saludos', i: '🤝', ins: () => 'Saludos cordiales.\n' },
-    { l: 'Firma', i: '✒️', ins: () => FIRMA }
+  { id: 'notas', titulo: '📝 Notas adicionales', color: '#8764b8', cerrado: true, items: [
+    { l: 'Motorola', i: '📻', tip: 'Entrega de radios en el taller de Motorola', txt: () =>
+      `Pueden acercarse a la oficina de Motorola para dejar sus radios y los estarán llamando para su recojo.\n\nComparto ubicación del Taller IM - Plataforma T4 (Área 2000), el horario de atención es de 7am - 6pm todos los días.` }
   ]}
 ];
 
@@ -590,7 +588,7 @@ async function generarReporte() {
 }
 
 /* ===== Render de secciones (recuerda cuáles están abiertas) ===== */
-const LS = 'pivotV5_secciones';
+const LS = 'pivotV55_secciones';   // clave nueva: aplica el nuevo orden (solo las 2 primeras abiertas)
 const leer = () => { try { return JSON.parse(localStorage.getItem(LS)) || {}; } catch (e) { return {}; } };
 const guardar = est => { try { localStorage.setItem(LS, JSON.stringify(est)); } catch (e) {} };
 
