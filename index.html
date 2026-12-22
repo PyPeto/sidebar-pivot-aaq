@@ -3,69 +3,80 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Service Desk - Pivot V5.5</title>
+<title>Service Desk - Pivot V5.7</title>
 <style>
-:root{--ancho-max:450px;--bg:#1e1e1e;--panel:#2d2d30;--panel2:#252526;--text:#e6e6e6;--muted:#adb5bd;--accent:#0078d4;--border:#3a3a3d}
+:root{--ancho-max:450px;
+  /* Paleta Pizarra azul: para cambiar de tema basta con editar estas variables */
+  color-scheme:dark;--bg:#17202a;--panel:#202c38;--panel2:#1c2732;--field:#121a22;--dock:#1c2732;--border:#344454;
+  --text:#dde6ee;--muted:#a3b4c4;--accent:#7ab8e6;--accent-h:#93c8ee;--accent-a:#5f9fd0;--on-accent:#0f1a24;
+  --btn:#2d3c4b;--btn-h:#384a5c;--btn-a:#253240;--linea-h:#52667a;--sw:#4a5d70;--sw-h:#5a6f84;
+  --ok:#7fd0a4;--mal:#f08c95;--ojo:#e6c26a;
+  --s-azul:#76b1e3;--s-naranja:#d0a165;--s-verde:#75bd94;--s-rosa:#df919f;--s-morado:#b99cdb}
 *{box-sizing:border-box}
 html,body{height:100%;margin:0;background:var(--bg);color:var(--text);font:14px 'Segoe UI',Arial,sans-serif}
 .app{max-width:var(--ancho-max);height:100dvh;margin:0 auto;display:flex;flex-direction:column}
 #panel{flex:1;overflow-y:auto;padding:8px}
-details{--c:var(--accent);background:var(--panel);border:1px solid var(--border);border-top:3px solid var(--c);border-radius:10px;margin-bottom:8px}
-summary{list-style:none;cursor:pointer;user-select:none;display:flex;justify-content:space-between;padding:8px 10px;color:var(--muted);font-size:13px;font-weight:600}
+details{--c:var(--accent);background:var(--panel);border:1px solid var(--border);border-radius:10px;margin-bottom:8px}
+summary{list-style:none;cursor:pointer;user-select:none;display:flex;align-items:center;gap:8px;padding:8px 10px;color:var(--text);font-size:13px;font-weight:600}
 summary::-webkit-details-marker{display:none}
-summary::after{content:'▾'}
-details:not([open]) summary::after{content:'▸'}
+summary::before{content:'';flex:none;width:9px;height:9px;border-radius:3px;background:var(--c)}
+summary::after{content:'▾';margin-left:auto;transition:transform .22s ease}
+details:not([open]) summary::after{transform:rotate(-90deg)}
+/* Apertura y cierre suaves (Edge/Chrome 131+; en versiones anteriores abre sin animación) */
+details{interpolate-size:allow-keywords}
+details::details-content{height:0;opacity:0;overflow:clip;overflow-clip-margin:4px;transition:height .22s ease,opacity .22s ease,content-visibility .22s allow-discrete}
+details[open]::details-content{height:auto;opacity:1}
 [hidden]{display:none!important}
 .grid{display:flex;flex-wrap:wrap;gap:6px;padding:0 8px 8px}
 .grid .b{flex:1 1 104px}
-.b{min-height:34px;padding:6px 8px;border:0;border-radius:8px;background:#3a3a3e;color:#fff;font:600 13px/1.2 'Segoe UI',Arial,sans-serif;text-align:center;cursor:pointer;transition:background .12s,box-shadow .12s,transform .08s}
-.b:hover{background:#4a4a50;box-shadow:inset 0 0 0 1px rgba(255,255,255,.08)}
-.b:active{background:#2e2e32;transform:translateY(1px) scale(.98);box-shadow:none}
-.b.prim{background:var(--accent)}
-.b.prim:hover{background:#1a8ae6}
-.b.prim:active{background:#005a9e}
+.b{min-height:34px;padding:6px 8px;border:0;border-radius:8px;background:var(--btn);color:var(--text);font:600 13px/1.2 'Segoe UI',Arial,sans-serif;text-align:center;cursor:pointer;transition:background .12s,box-shadow .12s,transform .08s}
+.b:hover{background:var(--btn-h);box-shadow:inset 0 0 0 1px rgba(255,255,255,.08)}
+.b:active{background:var(--btn-a);transform:translateY(1px) scale(.98);box-shadow:none}
+.b.prim{background:var(--accent);color:var(--on-accent)}
+.b.prim:hover{background:var(--accent-h)}
+.b.prim:active{background:var(--accent-a)}
 .b.sec{background:transparent;border:1px solid var(--border)}
-.b.sec:hover{background:rgba(255,255,255,.07);border-color:#606066}
+.b.sec:hover{background:rgba(255,255,255,.07);border-color:var(--linea-h)}
 .b.sec:active{background:rgba(255,255,255,.02)}
-@media (prefers-reduced-motion:reduce){.b,.sw input,.sw input::before{transition:none}.b:active{transform:none}}
+@media (prefers-reduced-motion:reduce){.b,.sw input,.sw input::before{transition:none}summary::after,details::details-content{transition:none}.b:active{transform:none}}
 #formArea{background:var(--panel2);border:1px solid var(--accent);border-radius:10px;padding:10px;margin-bottom:8px}
 #formArea[hidden]{display:none}
 label{display:block;margin:6px 0 3px;color:var(--muted);font-size:12px;font-weight:600}
-input,textarea{width:100%;padding:7px 9px;background:#1b1b1b;border:1px solid var(--border);border-radius:8px;color:#fff;font:inherit}
+input,textarea{width:100%;padding:7px 9px;background:var(--field);border:1px solid var(--border);border-radius:8px;color:var(--text);font:inherit}
 input:focus,textarea:focus,.b:focus-visible,summary:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
-.dock{flex:none;padding:8px 8px calc(4px + env(safe-area-inset-bottom));background:#2a2a2a;border-top:1px solid var(--border)}
+.dock{flex:none;padding:8px 8px calc(4px + env(safe-area-inset-bottom));background:var(--dock);border-top:1px solid var(--border)}
 .acc{display:flex;gap:6px;align-items:stretch;margin-top:8px}
 .acc .b{flex:1 1 0;padding:6px 10px}
 .dock .acc{margin:0 0 6px}
 .dock .acc .b{flex:none;padding:6px 12px}
 .dock .acc #bCopiar{flex:1}
 .edwrap{position:relative}
-#aviso{position:absolute;top:6px;right:10px;padding:2px 8px;border-radius:6px;background:rgba(20,20,20,.85);font-size:12px;font-weight:600;pointer-events:none}
+#aviso{position:absolute;top:6px;right:10px;padding:2px 8px;border-radius:6px;background:var(--panel);font-size:12px;font-weight:600;pointer-events:none}
 #aviso:empty{display:none}
 #editor{height:clamp(110px,26vh,260px);resize:vertical;font:13px/1.4 Consolas,Monaco,monospace;white-space:pre-wrap}
-.pie{margin-top:4px;text-align:center;color:#888;font-size:11px}
+.pie{margin-top:4px;text-align:center;color:var(--muted);font-size:11px}
 #filas{max-height:38vh;overflow-y:auto;padding:2px;margin:0 -2px}
 .fila{display:grid;grid-template-columns:108px 1fr 30px;gap:6px;margin-bottom:6px}
 #filas.solo .fila{grid-template-columns:108px 1fr}
 .fila input{padding:8px 10px}
 .fila .b{padding:0;min-height:0}
 .sw{display:flex;align-items:center;gap:8px;margin:8px 0;color:var(--text);font-size:13px;font-weight:600;cursor:pointer}
-.sw input{appearance:none;-webkit-appearance:none;flex:none;width:36px;height:20px;margin:0;padding:0;border:0;border-radius:10px;background:#55555a;position:relative;cursor:pointer;transition:background .15s}
+.sw input{appearance:none;-webkit-appearance:none;flex:none;width:36px;height:20px;margin:0;padding:0;border:0;border-radius:10px;background:var(--sw);position:relative;cursor:pointer;transition:background .15s}
 .sw input::before{content:'';position:absolute;top:3px;left:3px;width:14px;height:14px;border-radius:50%;background:#fff;transition:transform .15s}
 .sw input:checked{background:var(--accent)}
-.sw input:checked::before{transform:translateX(16px)}
-.sw:hover input:not(:checked){background:#68686e}
+.sw input:checked::before{transform:translateX(16px);background:var(--on-accent)}
+.sw:hover input:not(:checked){background:var(--sw-h)}
 .rec{width:100%;margin-top:8px}
 .nota{margin:6px 0 0;color:var(--muted);font-size:12px}
 input[type=file]{padding:6px;font-size:12px;cursor:pointer}
-input[type=file]::file-selector-button{margin-right:8px;padding:4px 10px;border:1px solid var(--border);border-radius:6px;background:#3a3a3e;color:#fff;font:600 12px 'Segoe UI',Arial,sans-serif;cursor:pointer}
+input[type=file]::file-selector-button{margin-right:8px;padding:4px 10px;border:1px solid var(--border);border-radius:6px;background:var(--btn);color:var(--text);font:600 12px 'Segoe UI',Arial,sans-serif;cursor:pointer}
 #rrRes{margin-top:8px;font-size:12px}
 #rrRes:empty{display:none}
 #rrRes table{width:100%;border-collapse:collapse;margin:4px 0}
 #rrRes td{padding:3px 6px;border-bottom:1px solid var(--border)}
 #rrRes td+td{text-align:right}
-#rrRes .ok{color:#4ec98a;font-weight:600}
-#rrRes .mal{color:#f1707b;font-weight:600}
+#rrRes .ok{color:var(--ok);font-weight:600}
+#rrRes .mal{color:var(--mal);font-weight:600}
 #rrRes ul{margin:4px 0;padding-left:18px;color:var(--muted)}
 </style>
 </head>
@@ -79,13 +90,13 @@ input[type=file]::file-selector-button{margin-right:8px;padding:4px 10px;border:
     <div class="acc">
       <button class="b prim" id="bCopiar">Copiar texto</button>
       <button class="b sec" id="bLimpiar">Limpiar</button>
-      <button class="b sec" id="bAjustes" title="Ajustes">⚙️</button>
+      <button class="b sec" id="bAjustes" title="Ajustes" aria-label="Ajustes"><svg style="display:block" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"></path><circle cx="16" cy="7" r="2"></circle><circle cx="8" cy="17" r="2"></circle></svg></button>
     </div>
     <div class="edwrap">
       <textarea id="editor" placeholder="Aquí aparecerá tu respuesta..."></textarea>
       <span id="aviso" aria-live="polite"></span>
     </div>
-    <div class="pie">Service Desk · Pivot V5.5</div>
+    <div class="pie">Service Desk · Pivot V5.7</div>
   </div>
 </div>
 <input type="file" id="fImp" accept=".json" hidden>
@@ -147,25 +158,25 @@ const vinetas = L => L.map(t => `• ${t.num}${t.desc ? ' - ' + t.desc : ''}`).j
 const cabecera = (origen, extra = '') => `ANALISTA SD: ${CFG.analista}\n${extra}ORIGEN DE SOLICITUD: ${origen}`;
 
 const GRUPOS = [
-  { id: 'doc', titulo: '📋 Documentar ticket', color: '#0078d4', items: [
-    { l: 'Correo', i: '✉️', tip: 'Nota: ticket por correo', txt: () => n('Se crea ticket por solicitud de correo.') },
-    { l: 'PMs', i: '🛠️', tip: 'Detalle de PMs con semana automática', form: [
+  { id: 'doc', titulo: 'Documentar ticket', color: 'var(--s-azul)', items: [
+    { l: 'Correo', tip: 'Nota: ticket por correo', txt: () => n('Se crea ticket por solicitud de correo.') },
+    { l: 'PMs', tip: 'Detalle de PMs con semana automática', form: [
         { k: 'sol', l: 'Solicitante', v: () => CFG.solPM },
         { k: 'sem', l: 'Semana', v: () => semanaISO() } ],
       btn: 'Generar PMs',
       gen: v => `${cabecera('Correo', `NOMBRE DE SOLICITANTE: ${v.sol}\n`)}\nAREA / EMPRESA: NTX\nDETALLE: Estimados, su apoyo con la creación de tickets correspondientes a la programación de la semana ${v.sem}.\nFECHA DE SOLICITUD: ${fechaHoraLima()}` },
-    { l: 'Detalle', i: '📄', tip: 'Plantilla de detalle por correo', txt: () =>
+    { l: 'Detalle', tip: 'Plantilla de detalle por correo', txt: () =>
       `ANALISTA SD: ${CFG.analista}\nNOMBRE DE SOLICITANTE:\nORIGEN DE SOLICITUD: Correo\nAREA / EMPRESA: \nDETALLE:\nFECHA DE SOLICITUD: ${fechaHoraLima()}` },
-    { l: 'Diario', i: '📅', tip: 'Nota: ticket diario', txt: () => n('Se crea ticket diario.') },
-    { l: 'Solarwinds', i: '📡', tip: 'Detalle desde Solarwinds', txt: () => `ANALISTA SD: ${CFG.analista}\nORIGEN DE SOLICITUD: Solarwinds\nDETALLE:` },
-    { l: 'Whatsapp', i: '💬', tip: 'Detalle desde WhatsApp', txt: () =>
+    { l: 'Diario', tip: 'Nota: ticket diario', txt: () => n('Se crea ticket diario.') },
+    { l: 'Solarwinds', tip: 'Detalle desde Solarwinds', txt: () => `ANALISTA SD: ${CFG.analista}\nORIGEN DE SOLICITUD: Solarwinds\nDETALLE:` },
+    { l: 'Whatsapp', tip: 'Detalle desde WhatsApp', txt: () =>
       `ANALISTA SD: ${CFG.analista}\nNOMBRE DE SOLICITANTE: ${CFG.waSol}\nNUMERO:\nORIGEN DE SOLICITUD: Whatsapp\nAREA / EMPRESA: \nDETALLE:` },
-    { l: 'Activar ticket', i: '▶️', tip: 'Nota: se activa ticket', txt: () => n('Se activa ticket.') },
-    { l: '3ras partes', i: '🤝', tip: 'Seguimiento a terceros', txt: () => n('Se realiza seguimiento del ticket, se encuentra pendiente de atención: ') },
-    { l: 'Falta turno', i: '👤', tip: 'Pending por falta de personal', txt: () => n('Se pone en pending por falta de personal de turno.') }
+    { l: 'Activar ticket', tip: 'Nota: se activa ticket', txt: () => n('Se activa ticket.') },
+    { l: '3ras partes', tip: 'Seguimiento a terceros', txt: () => n('Se realiza seguimiento del ticket, se encuentra pendiente de atención: ') },
+    { l: 'Falta turno', tip: 'Pending por falta de personal', txt: () => n('Se pone en pending por falta de personal de turno.') }
   ]},
-  { id: 'tk', titulo: '🧾 Generar tickets', color: '#d98a1f', items: [
-    { l: 'REQ', i: '🧾', tip: 'Notificar tickets de requerimiento', multi: true, esp: true, pn: 'REQ123456', ph: 'Describe brevemente la solicitud', btn: 'Generar REQ',
+  { id: 'tk', titulo: 'Generar tickets', color: 'var(--s-naranja)', items: [
+    { l: 'REQ', tip: 'Notificar tickets de requerimiento', multi: true, esp: true, pn: 'REQ123456', ph: 'Describe brevemente la solicitud', btn: 'Generar REQ',
       gen: (L, porEsp) => {
         const pedido = 'Estimado @ su apoyo por favor.';
         const cuerpo = porEsp && L.length > 1
@@ -173,23 +184,23 @@ const GRUPOS = [
           : `${vinetas(L)}\n\n${pedido}`;
         return `${saludo()}, se ${L.length > 1 ? 'generaron los siguientes tickets' : 'generó el siguiente ticket'}:\n\n${cuerpo}\n\nSaludos cordiales.\n${FIRMA}`;
       } },
-    { l: 'INC', i: '⚠️', tip: 'Notificar y asignar incidentes', multi: true, pn: 'INC123456', ph: 'Describe brevemente el incidente', btn: 'Generar INC',
+    { l: 'INC', tip: 'Notificar y asignar incidentes', multi: true, pn: 'INC123456', ph: 'Describe brevemente el incidente', btn: 'Generar INC',
       gen: L => `Estimado @, un agrado saludarlo.\n\nSe formaliza notificación y asignación de ${L.length > 1 ? 'tickets' : 'ticket'} a su persona, favor su apoyo con la atención correspondiente:\n\n${vinetas(L)}\n\nQuedamos a disposición ante cualquier comentario.\nSaludos cordiales.\n${FIRMA}` }
   ]},
-  { id: 'mail', titulo: '📧 Correos', color: '#2e9d6b', cerrado: true, items: [
-    { l: 'Accesos IM', req: ['linkAccesos'], i: '🔑', tip: 'Enlace del formulario de accesos',
+  { id: 'mail', titulo: 'Correos', color: 'var(--s-verde)', cerrado: true, items: [
+    { l: 'Accesos IM', req: ['linkAccesos'], tip: 'Enlace del formulario de accesos',
       txt: () => `Estimado Usuario,\n\nSe envía el link de formulario de solicitud de accesos:\n\nFormulario de Solicitud de Accesos – Fill out form\n${LINK_ACCESOS}\n\nPor favor, solicitamos su apoyo con el correcto llenado del formulario. Una vez que este sea aprobado, procederemos con la gestión de la solicitud sin más demoras.\n\nQuedamos a disposición ante cualquier comentario.\nSaludos Cordiales,\n${FIRMA}`,
       html: () => `Estimado Usuario,<br><br>Se envía el link de formulario de solicitud de accesos:<br><br><a href="${LINK_ACCESOS}" target="_blank">Formulario de Solicitud de Accesos – Fill out form</a><br><br>Por favor, solicitamos su apoyo con el correcto llenado del formulario. Una vez que este sea aprobado, procederemos con la gestión de la solicitud sin más demoras.<br><br>Quedamos a disposición ante cualquier comentario.<br>Saludos Cordiales,<br>${FIRMA}` },
-    { l: 'Derivar HCL', req: ['hcl'], i: '↪️', tip: 'Solicitud fuera de alcance (IT)', txt: () =>
+    { l: 'Derivar HCL', req: ['hcl'], tip: 'Solicitud fuera de alcance (IT)', txt: () =>
       `Estimado Usuario,\n\nSe le informa que la solicitud requerida está fuera de nuestro alcance, por lo que deberá canalizarla por el canal correcto: ${CFG.hcl}\n\nAgradecemos que para futuros casos puedan canalizar por el medio indicado.\nGracias` },
-    { l: 'Infra', i: '🌐', tip: 'Pedir el reporte de hoy de redes y servidores', txt: () =>
+    { l: 'Infra', tip: 'Pedir el reporte de hoy de redes y servidores', txt: () =>
       `Buenos días estimados, su apoyo con el reporte de hoy.\n\nRedes Mina\n\nRedes Planta\n\nServidores Mina\n\nServidores Planta` }
   ]},
-  { id: 'rep', titulo: '📊 Reportes', color: '#c94f6d', cerrado: true, items: [
-    { l: 'Reporte resumido', i: '📊', tip: 'Exports INC + REQ de ServiceNow → Excel resumido', reporte: true }
+  { id: 'rep', titulo: 'Reportes', color: 'var(--s-rosa)', cerrado: true, items: [
+    { l: 'Reporte resumido', tip: 'Exports INC + REQ de ServiceNow → Excel resumido', reporte: true }
   ]},
-  { id: 'notas', titulo: '📝 Notas adicionales', color: '#8764b8', cerrado: true, items: [
-    { l: 'Motorola', i: '📻', tip: 'Entrega de radios en el taller de Motorola', txt: () =>
+  { id: 'notas', titulo: 'Notas adicionales', color: 'var(--s-morado)', cerrado: true, items: [
+    { l: 'Motorola', tip: 'Entrega de radios en el taller de Motorola', txt: () =>
       `Pueden acercarse a la oficina de Motorola para dejar sus radios y los estarán llamando para su recojo.\n\nComparto ubicación del Taller IM - Plataforma T4 (Área 2000), el horario de atención es de 7am - 6pm todos los días.` }
   ]}
 ];
@@ -201,7 +212,7 @@ let tAviso;
 function aviso(msg, ok = true) {
   const a = $('aviso');
   a.textContent = msg;
-  a.style.color = ok ? '#4ec98a' : '#f1707b';
+  a.style.color = ok ? 'var(--ok)' : 'var(--mal)';
   clearTimeout(tAviso);
   tAviso = setTimeout(() => a.textContent = '', 1800);
 }
@@ -267,7 +278,7 @@ function abrirForm(it) {
   formActual = it; porEsp = false;
   const A = $('formArea'); A.hidden = false;
   const rec = it.multi && ultimo[it.l] ? `<button class="b sec rec" data-act="rec">↺ Recuperar último</button>` : '';
-  A.innerHTML = `<strong style="font-size:13px">${it.i} ${it.l}</strong>` + (it.multi
+  A.innerHTML = `<strong style="font-size:13px">${it.l}</strong>` + (it.multi
     ? `<label class="sw"><input type="checkbox" role="switch" id="chkMulti" ${multi ? 'checked' : ''}><span>Varios tickets</span></label>` +
       (it.esp ? `<label class="sw" id="swEsp"><input type="checkbox" role="switch" id="chkEsp"><span>Distintos especialistas</span></label>` : '') +
       `<div id="filas">${fila(it.pn, it.ph)}</div><button class="b sec" id="btnAdd" data-act="add" style="width:100%">+ Agregar ticket</button>`
@@ -322,7 +333,7 @@ function abrirAjustes(msg) {
   guardarScroll();
   formActual = null;
   const A = $('formArea'); A.hidden = false;
-  A.innerHTML = `<strong style="font-size:13px">⚙️ Ajustes</strong><p style="margin:6px 0 0;color:#f1c40f;font-size:12px">${msg || 'Se guardan solo en este navegador.'}</p>` +
+  A.innerHTML = `<strong style="font-size:13px">Ajustes</strong><p style="margin:6px 0 0;color:var(--ojo);font-size:12px">${msg || 'Se guardan solo en este navegador.'}</p>` +
     CAMPOS.map(c => `<label for="a_${c.k}">${c.l}</label><input id="a_${c.k}" placeholder="${c.p}" value="${(CFG[c.k] || '').replace(/"/g, '&quot;')}">`).join('') +
     `<div class="acc"><button class="b prim" data-act="save">Guardar</button></div><div class="acc"><button class="b sec" data-act="exp">Exportar</button><button class="b sec" data-act="imp">Importar</button></div><div class="acc"><button class="b sec" data-act="reset">Restablecer</button><button class="b sec" data-act="x">Cerrar</button></div>`;
   $('panel').scrollTo({ top: 0 });
@@ -559,7 +570,7 @@ function abrirReporte() {
   guardarScroll();
   formActual = null;
   const A = $('formArea'); A.hidden = false;
-  A.innerHTML = `<strong style="font-size:13px">📊 Reporte resumido</strong><p class="nota">Carga los dos exports de ServiceNow (inc y req), en cualquier orden. Se descarga un Excel con RIM, FLOTA y PLANTA Y CCTV.</p>` +
+  A.innerHTML = `<strong style="font-size:13px">Reporte resumido</strong><p class="nota">Carga los dos exports de ServiceNow (inc y req), en cualquier orden. Se descarga un Excel con RIM, FLOTA y PLANTA Y CCTV.</p>` +
     `<label for="rr1">Archivo 1</label><input type="file" id="rr1" accept=".xlsx"><label for="rr2">Archivo 2</label><input type="file" id="rr2" accept=".xlsx">` +
     `<div class="acc"><button class="b prim" data-act="rrgen">Generar y descargar</button><button class="b sec" data-act="x">Cerrar</button></div><div id="rrRes" aria-live="polite"></div>`;
   $('panel').scrollTo({ top: 0 });
@@ -574,7 +585,7 @@ async function generarReporte() {
     const link = document.createElement('a');
     link.href = URL.createObjectURL(rrXlsx(sec)); link.download = nombre; link.click();
     setTimeout(() => URL.revokeObjectURL(link.href), 5000);
-    const cuenta = l => `${l.length} <span style="color:#888">(${l.filter(t => t.tipo === 'INC').length} INC · ${l.filter(t => t.tipo === 'REQ').length} REQ)</span>`;
+    const cuenta = l => `${l.length} <span style="color:var(--muted)">(${l.filter(t => t.tipo === 'INC').length} INC · ${l.filter(t => t.tipo === 'REQ').length} REQ)</span>`;
     const total = sec.reduce((s, l) => s + l.length, 0) + fuera.length + dup.length;
     res.innerHTML = (a.tipo === b.tipo ? `<p class="mal">Ojo: los dos archivos son ${a.tipo}.</p>` : '') +
       `<table>${RR_SECCIONES.map((s, i) => `<tr><td>${s.t}</td><td>${cuenta(sec[i])}</td></tr>`).join('')}<tr><td>Fuera de las secciones</td><td>${fuera.length}</td></tr>${dup.length ? `<tr><td>Duplicados omitidos</td><td>${dup.length}</td></tr>` : ''}</table>` +
@@ -598,7 +609,7 @@ function render() {
     `<details data-id="${g.id}" style="--c:${g.color}" ${(est[g.id] ?? !g.cerrado) ? 'open' : ''}>
       <summary>${g.titulo}</summary>
       <div class="grid">${g.items.map((it, k) =>
-        `<button class="b" data-g="${g.id}" data-k="${k}" title="${it.tip || ''}">${it.i} ${it.l}</button>`).join('')}</div>
+        `<button class="b" data-g="${g.id}" data-k="${k}" title="${it.tip || ''}">${it.l}</button>`).join('')}</div>
     </details>`).join('');
   document.querySelectorAll('details').forEach(d =>
     d.addEventListener('toggle', () => { const e = leer(); e[d.dataset.id] = d.open; guardar(e); }));
