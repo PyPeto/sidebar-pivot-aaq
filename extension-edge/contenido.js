@@ -3,7 +3,8 @@
 (() => {
   const ID = 'bitacora-pivot';
   const ORIGEN = new URL(chrome.runtime.getURL('')).origin;
-  const opciones = { activa: true, cerrarFuera: true };
+  const PREDET = { activa: true, cerrarFuera: true, abierto: false };
+  const opciones = { ...PREDET };
   let host = null, caja, panel, lengueta, marco, abierto = false;
 
   const CSS = `
@@ -25,6 +26,8 @@ svg{display:block;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:ro
 .lengueta span{writing-mode:vertical-rl;transform:rotate(180deg)}
 .lengueta svg{color:#7ab8e6;transition:transform .24s ease}
 .abierta .lengueta svg{transform:rotate(180deg)}
+/* Al llegar a una pestaña con la bitácora ya abierta en otra, aparece sin animación */
+.directo,.directo .panel{transition:none}
 @media (prefers-reduced-motion:reduce){.caja,.panel,.lengueta,.lengueta svg{transition:none}}
 [hidden]{display:none!important}
 @media print{.caja{display:none}}`;
@@ -55,7 +58,24 @@ svg{display:block;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:ro
   }
 
 
+  /* El estado abierto o cerrado es uno solo para todas las pestañas */
   function abrir() {
+    mostrar();
+    if (!abierto) return;
+    marco.focus();
+    recordar(true);
+  }
+  function cerrar() {
+    if (!abierto) return;
+    ocultar();
+    recordar(false);
+  }
+  function recordar(v) {
+    opciones.abierto = v;
+    try { chrome.storage.local.set({ abierto: v }); } catch (e) {}   // extensión recargada: hace falta F5
+  }
+
+  function mostrar() {
     if (!marco) {   // la bitácora se carga recién la primera vez que se abre
       let url;
       try { url = chrome.runtime.getURL('bitacora.html'); } catch (e) { return host.remove(); }   // extensión recargada: hace falta F5
@@ -68,11 +88,9 @@ svg{display:block;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:ro
     abierto = true;
     caja.classList.add('abierta');
     lengueta.setAttribute('aria-expanded', 'true');
-    marco.focus();
   }
 
-  function cerrar() {
-    if (!abierto) return;
+  function ocultar() {
     const teniaFoco = document.activeElement === host;
     abierto = false;
     caja.classList.remove('abierta');
@@ -89,22 +107,35 @@ svg{display:block;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:ro
      No se cierra si el foco se fue a otra ventana (Outlook, selector de archivos) ni si el mouse sigue sobre el panel. */
   window.addEventListener('message', e => {
     if (!marco || e.source !== marco.contentWindow || e.origin !== ORIGEN) return;
-    if (e.data === 'bitacora:cerrar') return cerrar();
-    if (e.data !== 'bitacora:sin-foco') return;
-    setTimeout(() => {
-      if (abierto && opciones.cerrarFuera && document.hasFocus() && document.activeElement !== host && !panel.matches(':hover')) cerrar();
-    }, 60);
+    if (e.data === 'bitacora:cerrar') cerrar();
+    else if (e.data === 'bitacora:sin-foco') revisarFoco();
   });
+  window.addEventListener('blur', revisarFoco);
+  function revisarFoco() {
+    setTimeout(() => {
+      if (abierto && opciones.cerrarFuera && !document.hidden && document.hasFocus() && document.activeElement !== host && !panel.matches(':hover')) cerrar();
+    }, 60);
+  }
 
   function aplicar() {
     if (opciones.activa && !host) montar();
     if (!host) return;
     if (!opciones.activa) cerrar();
+    sincronizar();
     caja.hidden = !opciones.activa;   // se oculta sin destruirla: al reactivarla sigue el texto a medio escribir
   }
+  /* Las pestañas que no se ven esperan a mostrarse, para no cargar la bitácora en todas a la vez */
+  function sincronizar() {
+    if (!host || document.hidden || opciones.abierto === abierto) return;
+    caja.classList.add('directo');
+    opciones.abierto ? mostrar() : ocultar();
+    caja.offsetWidth;   // aplica el cambio antes de devolver la animación
+    caja.classList.remove('directo');
+  }
+  document.addEventListener('visibilitychange', sincronizar);
   chrome.storage.onChanged.addListener((c, area) => {
     if (area !== 'local') return;
-    for (const k in opciones) if (c[k]) opciones[k] = c[k].newValue ?? true;
+    for (const k in opciones) if (c[k]) opciones[k] = c[k].newValue ?? PREDET[k];
     aplicar();
   });
   chrome.storage.local.get(opciones).then(o => { Object.assign(opciones, o); aplicar(); });

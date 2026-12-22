@@ -12,6 +12,7 @@ Muestra la bitácora como panel lateral derecho (450 px como máximo) en todas l
 ## Usar
 
 - La pestañita **Bitácora** del borde derecho abre y cierra el panel. También se cierra con la X, con Esc o con un clic fuera.
+- Es la misma bitácora en todas las pestañas: el texto, los formularios a medio llenar, las secciones y el panel abierto o cerrado te siguen al cambiar de pestaña. Lo escrito se borra al cerrar Edge. Los archivos elegidos en el reporte no pasan de una pestaña a otra.
 - El icono de la extensión tiene dos interruptores: mostrar u ocultar la bitácora, y cerrar o no al hacer clic fuera.
 - Para traer tus datos: en tu bitácora actual, **Ajustes > Exportar**; en el panel, **Ajustes > Importar** y **Guardar**.
 
