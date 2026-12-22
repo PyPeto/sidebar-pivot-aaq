@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Service Desk - Pivot V5.6</title>
+<title>Service Desk - Pivot V5.7</title>
 <style>
 :root{--ancho-max:450px;
   /* Paleta Pizarra azul: para cambiar de tema basta con editar estas variables */
@@ -20,8 +20,12 @@ details{--c:var(--accent);background:var(--panel);border:1px solid var(--border)
 summary{list-style:none;cursor:pointer;user-select:none;display:flex;align-items:center;gap:8px;padding:8px 10px;color:var(--text);font-size:13px;font-weight:600}
 summary::-webkit-details-marker{display:none}
 summary::before{content:'';flex:none;width:9px;height:9px;border-radius:3px;background:var(--c)}
-summary::after{content:'▾';margin-left:auto}
-details:not([open]) summary::after{content:'▸'}
+summary::after{content:'▾';margin-left:auto;transition:transform .22s ease}
+details:not([open]) summary::after{transform:rotate(-90deg)}
+/* Apertura y cierre suaves (Edge/Chrome 131+; en versiones anteriores abre sin animación) */
+details{interpolate-size:allow-keywords}
+details::details-content{height:0;opacity:0;overflow:clip;overflow-clip-margin:4px;transition:height .22s ease,opacity .22s ease,content-visibility .22s allow-discrete}
+details[open]::details-content{height:auto;opacity:1}
 [hidden]{display:none!important}
 .grid{display:flex;flex-wrap:wrap;gap:6px;padding:0 8px 8px}
 .grid .b{flex:1 1 104px}
@@ -34,7 +38,7 @@ details:not([open]) summary::after{content:'▸'}
 .b.sec{background:transparent;border:1px solid var(--border)}
 .b.sec:hover{background:rgba(255,255,255,.07);border-color:var(--linea-h)}
 .b.sec:active{background:rgba(255,255,255,.02)}
-@media (prefers-reduced-motion:reduce){.b,.sw input,.sw input::before{transition:none}.b:active{transform:none}}
+@media (prefers-reduced-motion:reduce){.b,.sw input,.sw input::before{transition:none}summary::after,details::details-content{transition:none}.b:active{transform:none}}
 #formArea{background:var(--panel2);border:1px solid var(--accent);border-radius:10px;padding:10px;margin-bottom:8px}
 #formArea[hidden]{display:none}
 label{display:block;margin:6px 0 3px;color:var(--muted);font-size:12px;font-weight:600}
@@ -92,7 +96,7 @@ input[type=file]::file-selector-button{margin-right:8px;padding:4px 10px;border:
       <textarea id="editor" placeholder="Aquí aparecerá tu respuesta..."></textarea>
       <span id="aviso" aria-live="polite"></span>
     </div>
-    <div class="pie">Service Desk · Pivot V5.6</div>
+    <div class="pie">Service Desk · Pivot V5.7</div>
   </div>
 </div>
 <input type="file" id="fImp" accept=".json" hidden>
